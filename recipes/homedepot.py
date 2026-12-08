@@ -12,6 +12,15 @@ Akamai accepts it, residential exits only while it is skipped) stay on GKE,
 which sends the proxy per call. A 206/401 refusal fails the lease so the
 next call relaunches.
 
+The page loads WHOLE: nothing is blocked (2026-12-08). Until then images,
+fonts, media and six telemetry hosts were blocked to save bandwidth, and
+Akamai refused most browsers that did so - the verdict is fixed per browser
+launch, a refused one stays refused. Fresh browsers the same hour,
+interleaved, on one US server address: nothing blocked 24 of 24, both
+blocks 5 of 8, the resource types alone 4 of 8, the hosts alone 5 of 8;
+through ten US residential exits: nothing blocked 9 of 10, both blocks
+0 of 10.
+
 The warm-up is 10-15 s and a call on a parked page 0.3-1 s, so a page stays
 parked for as long as it may live (idle_seconds = max_age, 2026-11-12; it
 was 300 s, and a customer calling every few minutes paid the warm-up on
@@ -33,9 +42,6 @@ PROBE_BODY = ('{"operationName":"storeSearch","query":"%s","variables":{"storeSe
               % PROBE_QUERY.replace('"', '\\"'))
 PROBE_HEADERS = {"content-type": "application/json", "accept": "*/*", "x-experience-name": "store-locator",
                  "x-current-url": "/l/store-locator", "x-hd-dc": "origin", "x-api-cookies": "{}", "x-debug": "false"}
-PAGE_BLOCK_RESOURCES = ("image", "font", "media")
-PAGE_BLOCK_HOSTS = ("collector-pxj770cp7y.px-cloud.net", "c.go-mpulse.net", "*.akstat.io",
-                    "www.google-analytics.com", "*.doubleclick.net", "*.googletagmanager.com")
 
 
 def _wiggle(page, step):
@@ -55,8 +61,8 @@ class HomeDepot(PageFetch):
     headless = False
     variants = {"": SITE + "/"}
     mode = "in_page"
-    block_resources = PAGE_BLOCK_RESOURCES
-    block_hosts = PAGE_BLOCK_HOSTS
+    block_resources = None            # the page loads whole: Akamai refuses a browser that blocks
+    block_hosts = None                # part of it (the module doc)
     park_url = SITE + PARK_PATH
     max_age = 30 * 60                 # HOMEDEPOT_BROWSER_MAX_AGE: a page is replaced after this long
     idle_seconds = max_age            # parked until then: the next call must not pay the warm-up
